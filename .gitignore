@@ -1,0 +1,42 @@
+# --- OS & Editor ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/
+
+# --- Android / Gradle ---
+*.iml
+.gradle/
+/build
+**/build/
+/local.properties
+local.properties
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+**/release/
+**/debug/
+
+# --- Node.js / Backend ---
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+dist/
+
+# --- Environment & Rahasia ---
+.env
+.env.*
+!.env.example
+
+# --- Upload Lokal Backend ---
+backend/uploads/*
+!backend/uploads/.gitkeep
