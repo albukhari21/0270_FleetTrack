@@ -15,7 +15,7 @@ import retrofit2.http.POST
  * untuk mencegah infinite loop 401).
  */
 interface TokenRefreshApi {
-    @POST("api/auth/refresh")
+    @POST("auth/refresh")
     fun refreshToken(@Body request: RefreshTokenRequest): Call<ApiResponse<RefreshTokenData>>
 }
 

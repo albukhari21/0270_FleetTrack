@@ -16,9 +16,8 @@ import java.util.concurrent.TimeUnit
  */
 object RetrofitClient {
 
-    // Android Emulator mengakses localhost komputer host melalui 10.0.2.2
-    // Contoh produksi Vercel: "https://fleettrack-api.vercel.app/"
-    const val BASE_URL: String = "http://10.0.2.2:3000/"
+    // URL produksi backend FleetTrack di Vercel (wajib diakhiri garis miring `/`)
+    const val BASE_URL: String = "https://fleettrack-api-rho.vercel.app/api/"
 
     @Volatile
     private var tokenManagerInstance: TokenManager? = null
@@ -40,6 +39,10 @@ object RetrofitClient {
                 retrofitInstance = it
             }
         }
+    }
+
+    fun <T> createService(context: Context, serviceClass: Class<T>): T {
+        return getInstance(context).create(serviceClass)
     }
 
     private fun buildRetrofit(tokenManager: TokenManager): Retrofit {
