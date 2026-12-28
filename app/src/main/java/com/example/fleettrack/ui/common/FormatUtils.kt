@@ -1,6 +1,10 @@
 package com.example.fleettrack.ui.common
 
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 object FormatUtils {
@@ -13,6 +17,10 @@ object FormatUtils {
         maximumFractionDigits = 0
     }
 
+    private val integerFormatter = NumberFormat.getIntegerInstance(indonesiaLocale)
+
+    private val decimalFormatter = DecimalFormat("#,##0.##", DecimalFormatSymbols(indonesiaLocale))
+
     fun formatRupiah(amount: Double?): String {
         return rupiahFormatter.format(amount ?: 0.0)
     }
@@ -20,6 +28,48 @@ object FormatUtils {
     fun formatRupiah(amountString: String?): String {
         val parsed = amountString?.toDoubleOrNull() ?: 0.0
         return rupiahFormatter.format(parsed)
+    }
+
+    fun formatNumber(value: Int?): String {
+        return integerFormatter.format(value ?: 0)
+    }
+
+    fun formatKilogram(value: Int?): String {
+        return "${formatNumber(value)} kg"
+    }
+
+    fun formatKilometer(value: Int?): String {
+        return "${formatNumber(value)} km"
+    }
+
+    fun formatBeratKg(beratString: String?): String {
+        val parsed = beratString?.replace(',', '.')?.toDoubleOrNull()
+        return if (parsed != null) {
+            "${decimalFormatter.format(parsed)} kg"
+        } else {
+            "${beratString ?: "-"} kg"
+        }
+    }
+
+    fun todayIsoDate(): String {
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    }
+
+    fun formatDateFromMillis(millis: Long): String {
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+    }
+
+    fun formatDateDisplay(isoDate: String?): String {
+        if (isoDate.isNullOrBlank()) return "-"
+        val cleanDate = isoDate.take(10)
+        return try {
+            val inputFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val outputFormat = SimpleDateFormat("dd MMM yyyy", indonesiaLocale)
+            val parsed = inputFormat.parse(cleanDate)
+            if (parsed != null) outputFormat.format(parsed) else cleanDate
+        } catch (_: Exception) {
+            cleanDate
+        }
     }
 
     fun formatRoleLabel(role: String?): String {
