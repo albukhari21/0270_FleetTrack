@@ -35,11 +35,17 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navigation
 import com.example.fleettrack.data.remote.RetrofitClient
+import com.example.fleettrack.ui.armada.ArmadaDetailScreen
+import com.example.fleettrack.ui.armada.ArmadaFormScreen
+import com.example.fleettrack.ui.armada.ArmadaListScreen
 import com.example.fleettrack.ui.auth.LoginScreen
 import com.example.fleettrack.ui.auth.ProfileScreen
 import com.example.fleettrack.ui.auth.RegisterScreen
 import com.example.fleettrack.ui.auth.SplashScreen
 import com.example.fleettrack.ui.dashboard.DashboardScreen
+import com.example.fleettrack.ui.pengiriman.PengirimanDetailScreen
+import com.example.fleettrack.ui.pengiriman.PengirimanFormScreen
+import com.example.fleettrack.ui.pengiriman.PengirimanListScreen
 
 /**
  * Definisi seluruh rute layar sesuai Bagian 4.1 SRS FleetTrack v0.5
@@ -224,17 +230,16 @@ fun FleetTrackNavHost(
                     )
                 }
 
-                // --- Armada ---
+                // --- Armada (Fitur 3: REQ-ARM-1..5) ---
                 composable(FleetTrackRoutes.ARMADA_LIST) {
-                    PlaceholderScreen(
-                        title = "Daftar Armada Kendaraan",
-                        routeName = FleetTrackRoutes.ARMADA_LIST,
-                        description = "CRUDS armada kendaraan (Dispatcher: penuh; Driver: baca unit ditugaskan).",
-                        actions = listOf(
-                            "Tambah Armada" to { navController.navigate(FleetTrackRoutes.armadaForm()) },
-                            "Detail #1" to { navController.navigate(FleetTrackRoutes.armadaDetail(1)) },
-                            "Kembali" to { navController.popBackStack() }
-                        )
+                    ArmadaListScreen(
+                        onNavigateToDetail = { id ->
+                            navController.navigate(FleetTrackRoutes.armadaDetail(id))
+                        },
+                        onNavigateToCreate = {
+                            navController.navigate(FleetTrackRoutes.armadaForm())
+                        },
+                        onNavigateBack = { navController.popBackStack() }
                     )
                 }
 
@@ -248,12 +253,11 @@ fun FleetTrackNavHost(
                         }
                     )
                 ) { backStackEntry ->
-                    val id = backStackEntry.arguments?.getString("id")
-                    PlaceholderScreen(
-                        title = if (id == null) "Tambah Armada" else "Ubah Armada #$id",
-                        routeName = "armada_form/{id?} (id=$id)",
-                        description = "Form tambah/ubah data truk (plat nomor, merk/model, kapasitas, tahun, status, odometer).",
-                        actions = listOf("Kembali" to { navController.popBackStack() })
+                    val id = backStackEntry.arguments?.getString("id")?.toIntOrNull()
+                    ArmadaFormScreen(
+                        armadaId = id,
+                        onNavigateBack = { navController.popBackStack() },
+                        onSubmitSuccess = { navController.popBackStack() }
                     )
                 }
 
@@ -262,28 +266,26 @@ fun FleetTrackNavHost(
                     arguments = listOf(navArgument("id") { type = NavType.IntType })
                 ) { backStackEntry ->
                     val id = backStackEntry.arguments?.getInt("id") ?: 0
-                    PlaceholderScreen(
-                        title = "Detail Armada #$id",
-                        routeName = "armada_detail/$id",
-                        description = "Informasi lengkap unit kendaraan dan status operasionalnya.",
-                        actions = listOf(
-                            "Edit Armada" to { navController.navigate(FleetTrackRoutes.armadaForm(id)) },
-                            "Kembali" to { navController.popBackStack() }
-                        )
+                    ArmadaDetailScreen(
+                        armadaId = id,
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToEdit = { editId ->
+                            navController.navigate(FleetTrackRoutes.armadaForm(editId))
+                        },
+                        onDeleteSuccess = { navController.popBackStack() }
                     )
                 }
 
-                // --- Pengiriman ---
+                // --- Pengiriman (Fitur 4: REQ-PGR-1..6) ---
                 composable(FleetTrackRoutes.PENGIRIMAN_LIST) {
-                    PlaceholderScreen(
-                        title = "Daftar Order Pengiriman",
-                        routeName = FleetTrackRoutes.PENGIRIMAN_LIST,
-                        description = "CRUDS order muatan dan pembaruan status pengiriman.",
-                        actions = listOf(
-                            "Buat Order" to { navController.navigate(FleetTrackRoutes.pengirimanForm()) },
-                            "Detail #1" to { navController.navigate(FleetTrackRoutes.pengirimanDetail(1)) },
-                            "Kembali" to { navController.popBackStack() }
-                        )
+                    PengirimanListScreen(
+                        onNavigateToDetail = { id ->
+                            navController.navigate(FleetTrackRoutes.pengirimanDetail(id))
+                        },
+                        onNavigateToCreate = {
+                            navController.navigate(FleetTrackRoutes.pengirimanForm())
+                        },
+                        onNavigateBack = { navController.popBackStack() }
                     )
                 }
 
@@ -297,12 +299,11 @@ fun FleetTrackNavHost(
                         }
                     )
                 ) { backStackEntry ->
-                    val id = backStackEntry.arguments?.getString("id")
-                    PlaceholderScreen(
-                        title = if (id == null) "Buat Order Pengiriman" else "Ubah Order #$id",
-                        routeName = "pengiriman_form/{id?} (id=$id)",
-                        description = "Form nomor resi, pengirim, kota asal, alamat tujuan, jenis muatan, berat, dan status.",
-                        actions = listOf("Kembali" to { navController.popBackStack() })
+                    val id = backStackEntry.arguments?.getString("id")?.toIntOrNull()
+                    PengirimanFormScreen(
+                        pengirimanId = id,
+                        onNavigateBack = { navController.popBackStack() },
+                        onSubmitSuccess = { navController.popBackStack() }
                     )
                 }
 
@@ -311,14 +312,13 @@ fun FleetTrackNavHost(
                     arguments = listOf(navArgument("id") { type = NavType.IntType })
                 ) { backStackEntry ->
                     val id = backStackEntry.arguments?.getInt("id") ?: 0
-                    PlaceholderScreen(
-                        title = "Detail Pengiriman #$id",
-                        routeName = "pengiriman_detail/$id",
-                        description = "Detail muatan dan kontrol pembaruan status pengiriman.",
-                        actions = listOf(
-                            "Edit Order" to { navController.navigate(FleetTrackRoutes.pengirimanForm(id)) },
-                            "Kembali" to { navController.popBackStack() }
-                        )
+                    PengirimanDetailScreen(
+                        pengirimanId = id,
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToEdit = { editId ->
+                            navController.navigate(FleetTrackRoutes.pengirimanForm(editId))
+                        },
+                        onDeleteSuccess = { navController.popBackStack() }
                     )
                 }
 
