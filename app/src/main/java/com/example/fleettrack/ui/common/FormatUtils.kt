@@ -100,6 +100,28 @@ object FormatUtils {
         return formatDateDisplay(trimmed)
     }
 
+    fun formatKategoriBiayaLabel(kategori: String?): String {
+        return when (kategori?.lowercase()) {
+            "bbm" -> "BBM"
+            "tol" -> "Tol"
+            "parkir_retribusi" -> "Parkir & Retribusi"
+            "lainnya" -> "Lainnya"
+            else -> kategori ?: "-"
+        }
+    }
+
+    fun formatFileSize(bytes: Long): String {
+        if (bytes < 1024L) return "$bytes B"
+        val kb = bytes / 1024.0
+        if (kb < 1024.0) return "${decimalFormatter.format(kb)} KB"
+        val mb = kb / 1024.0
+        return "${decimalFormatter.format(mb)} MB"
+    }
+
+    fun formatTimestampMillis(millis: Long): String {
+        return SimpleDateFormat("dd MMM yyyy, HH:mm", indonesiaLocale).format(Date(millis))
+    }
+
     fun formatRoleLabel(role: String?): String {
         return when (role?.lowercase()) {
             "dispatcher" -> "Dispatcher"
