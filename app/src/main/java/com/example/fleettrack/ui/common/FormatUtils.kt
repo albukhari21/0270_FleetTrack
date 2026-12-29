@@ -6,6 +6,7 @@ import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 object FormatUtils {
     private val indonesiaLocale: Locale = Locale.Builder()
@@ -72,6 +73,33 @@ object FormatUtils {
         }
     }
 
+    fun formatDateTimeDisplay(isoDateTime: String?): String {
+        if (isoDateTime.isNullOrBlank()) return "-"
+        val trimmed = isoDateTime.trim()
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'" to true,
+            "yyyy-MM-dd'T'HH:mm:ss'Z'" to true,
+            "yyyy-MM-dd'T'HH:mm:ss" to false,
+            "yyyy-MM-dd HH:mm:ss" to false,
+            "yyyy-MM-dd HH:mm" to false
+        )
+        for ((pattern, isUtc) in patterns) {
+            try {
+                val parser = SimpleDateFormat(pattern, Locale.US).apply {
+                    if (isUtc) timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val parsed = parser.parse(trimmed)
+                if (parsed != null) {
+                    val outputFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", indonesiaLocale)
+                    return outputFormat.format(parsed)
+                }
+            } catch (_: Exception) {
+                // Coba pola berikutnya
+            }
+        }
+        return formatDateDisplay(trimmed)
+    }
+
     fun formatRoleLabel(role: String?): String {
         return when (role?.lowercase()) {
             "dispatcher" -> "Dispatcher"
@@ -90,6 +118,7 @@ object FormatUtils {
             "terkirim" -> "Terkirim"
             "dibatalkan" -> "Dibatalkan"
             "dijadwalkan" -> "Dijadwalkan"
+            "proses" -> "Proses"
             "aktif" -> "Aktif"
             "selesai" -> "Selesai"
             "pending" -> "Pending"
