@@ -46,6 +46,11 @@ import com.example.fleettrack.ui.dashboard.DashboardScreen
 import com.example.fleettrack.ui.pengiriman.PengirimanDetailScreen
 import com.example.fleettrack.ui.pengiriman.PengirimanFormScreen
 import com.example.fleettrack.ui.pengiriman.PengirimanListScreen
+import com.example.fleettrack.ui.penugasan.PenugasanDetailScreen
+import com.example.fleettrack.ui.penugasan.PenugasanFormScreen
+import com.example.fleettrack.ui.penugasan.PenugasanListScreen
+import com.example.fleettrack.ui.servis.ServisFormScreen
+import com.example.fleettrack.ui.servis.ServisListScreen
 
 /**
  * Definisi seluruh rute layar sesuai Bagian 4.1 SRS FleetTrack v0.5
@@ -322,17 +327,15 @@ fun FleetTrackNavHost(
                     )
                 }
 
-                // --- Penugasan ---
+                // --- Penugasan (Fitur 5: REQ-TGS-1..5) ---
                 composable(FleetTrackRoutes.PENUGASAN_LIST) {
-                    PlaceholderScreen(
-                        title = "Daftar Penugasan Armada",
-                        routeName = FleetTrackRoutes.PENUGASAN_LIST,
-                        description = "Daftar pasangan order, armada tersedia, driver, dan uang jalan awal.",
-                        actions = listOf(
-                            "Buat Penugasan" to { navController.navigate(FleetTrackRoutes.penugasanForm()) },
-                            "Detail #1" to { navController.navigate(FleetTrackRoutes.penugasanDetail(1)) },
-                            "Kembali" to { navController.popBackStack() }
-                        )
+                    PenugasanListScreen(
+                        onNavigateToDetail = { id ->
+                            navController.navigate(FleetTrackRoutes.penugasanDetail(id))
+                        },
+                        onNavigateToCreate = {
+                            navController.navigate(FleetTrackRoutes.penugasanForm())
+                        }
                     )
                 }
 
@@ -346,12 +349,11 @@ fun FleetTrackNavHost(
                         }
                     )
                 ) { backStackEntry ->
-                    val id = backStackEntry.arguments?.getString("id")
-                    PlaceholderScreen(
-                        title = if (id == null) "Buat Penugasan" else "Ubah Penugasan #$id",
-                        routeName = "penugasan_form/{id?} (id=$id)",
-                        description = "Form pemilihan order, kendaraan berstatus tersedia, driver, dan uang jalan awal.",
-                        actions = listOf("Kembali" to { navController.popBackStack() })
+                    val id = backStackEntry.arguments?.getString("id")?.toIntOrNull()
+                    PenugasanFormScreen(
+                        penugasanId = id,
+                        onNavigateBack = { navController.popBackStack() },
+                        onSubmitSuccess = { navController.popBackStack() }
                     )
                 }
 
@@ -360,15 +362,16 @@ fun FleetTrackNavHost(
                     arguments = listOf(navArgument("id") { type = NavType.IntType })
                 ) { backStackEntry ->
                     val id = backStackEntry.arguments?.getInt("id") ?: 0
-                    PlaceholderScreen(
-                        title = "Detail Penugasan #$id",
-                        routeName = "penugasan_detail/$id",
-                        description = "Detail perjalanan, aksi mulai/selesai jalan, lihat biaya terkait, dan simpan rekap ke perangkat.",
-                        actions = listOf(
-                            "Biaya Penugasan Ini" to { navController.navigate(FleetTrackRoutes.biayaList(id)) },
-                            "Edit Penugasan" to { navController.navigate(FleetTrackRoutes.penugasanForm(id)) },
-                            "Kembali" to { navController.popBackStack() }
-                        )
+                    PenugasanDetailScreen(
+                        penugasanId = id,
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToEdit = { editId ->
+                            navController.navigate(FleetTrackRoutes.penugasanForm(editId))
+                        },
+                        onNavigateToBiaya = { penugasanId ->
+                            navController.navigate(FleetTrackRoutes.biayaList(penugasanId))
+                        },
+                        onDeleteSuccess = { navController.popBackStack() }
                     )
                 }
 
@@ -431,17 +434,16 @@ fun FleetTrackNavHost(
                     )
                 }
 
-                // --- Jadwal Servis Berkala ---
+                // --- Jadwal Servis Berkala (Fitur 7: REQ-SRV-1..5) ---
                 composable(FleetTrackRoutes.SERVIS_LIST) {
-                    PlaceholderScreen(
-                        title = "Jadwal Servis Berkala",
-                        routeName = FleetTrackRoutes.SERVIS_LIST,
-                        description = "Agenda servis mendatang, riwayat perawatan armada, dan status kelayakan kendaraan.",
-                        actions = listOf(
-                            "Buat Jadwal Servis" to { navController.navigate(FleetTrackRoutes.servisForm()) },
-                            "Edit Jadwal #1" to { navController.navigate(FleetTrackRoutes.servisForm(1)) },
-                            "Kembali" to { navController.popBackStack() }
-                        )
+                    ServisListScreen(
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToCreate = {
+                            navController.navigate(FleetTrackRoutes.servisForm())
+                        },
+                        onNavigateToEdit = { editId ->
+                            navController.navigate(FleetTrackRoutes.servisForm(editId))
+                        }
                     )
                 }
 
@@ -455,12 +457,11 @@ fun FleetTrackNavHost(
                         }
                     )
                 ) { backStackEntry ->
-                    val id = backStackEntry.arguments?.getString("id")
-                    PlaceholderScreen(
-                        title = if (id == null) "Buat Jadwal Servis" else "Ubah Jadwal Servis #$id",
-                        routeName = "servis_form/{id?} (id=$id)",
-                        description = "Form kendaraan, jenis servis, bengkel, tanggal, estimasi biaya, status, dan catatan.",
-                        actions = listOf("Kembali" to { navController.popBackStack() })
+                    val id = backStackEntry.arguments?.getString("id")?.toIntOrNull()
+                    ServisFormScreen(
+                        servisId = id,
+                        onNavigateBack = { navController.popBackStack() },
+                        onSubmitSuccess = { navController.popBackStack() }
                     )
                 }
 
