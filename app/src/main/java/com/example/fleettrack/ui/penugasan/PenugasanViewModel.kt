@@ -3,8 +3,10 @@ package com.example.fleettrack.ui.penugasan
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.fleettrack.data.local.LocalFileManager
 import com.example.fleettrack.data.local.UserSession
 import com.example.fleettrack.data.remote.RetrofitClient
+import com.example.fleettrack.data.remote.api.BiayaApi
 import com.example.fleettrack.data.remote.api.KendaraanApi
 import com.example.fleettrack.data.remote.api.PengirimanApi
 import com.example.fleettrack.data.remote.api.PenugasanApi
@@ -14,6 +16,7 @@ import com.example.fleettrack.data.remote.dto.KendaraanDto
 import com.example.fleettrack.data.remote.dto.PengirimanDto
 import com.example.fleettrack.data.remote.dto.PenugasanDto
 import com.example.fleettrack.data.remote.dto.UpdatePenugasanRequestDto
+import com.example.fleettrack.data.repository.BiayaRepository
 import com.example.fleettrack.data.repository.KendaraanRepository
 import com.example.fleettrack.data.repository.PengirimanRepository
 import com.example.fleettrack.data.repository.PenugasanRepository
@@ -46,6 +49,9 @@ class PenugasanViewModel(application: Application) : AndroidViewModel(applicatio
     private val pengirimanRepository = PengirimanRepository(
         pengirimanApi = RetrofitClient.createService(application, PengirimanApi::class.java)
     )
+    private val biayaRepository = BiayaRepository(
+        biayaApi = RetrofitClient.createService(application, BiayaApi::class.java)
+    )
 
     val sessionState: StateFlow<UserSession> = tokenManager.sessionFlow.stateIn(
         scope = viewModelScope,
@@ -76,6 +82,9 @@ class PenugasanViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _deleteState = MutableStateFlow<UiState<String>>(UiState.Idle)
     val deleteState: StateFlow<UiState<String>> = _deleteState.asStateFlow()
+
+    private val _exportRekapState = MutableStateFlow<UiState<String>>(UiState.Idle)
+    val exportRekapState: StateFlow<UiState<String>> = _exportRekapState.asStateFlow()
 
     private var searchDebounceJob: Job? = null
 
@@ -265,6 +274,33 @@ class PenugasanViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun exportRekapToLocal(penugasan: PenugasanDto, format: String) {
+        viewModelScope.launch {
+            _exportRekapState.value = UiState.Loading
+            val biayaResult = biayaRepository.getAllBiaya(penugasanId = penugasan.id)
+            val listBiaya = biayaResult.getOrElse { err ->
+                _exportRekapState.value = UiState.Error(
+                    err.message ?: "Gagal mengambil data biaya untuk ekspor rekap"
+                )
+                return@launch
+            }.items
+
+            try {
+                val exportedFile = LocalFileManager.exportRekapManifes(
+                    context = getApplication(),
+                    penugasan = penugasan,
+                    listBiaya = listBiaya,
+                    format = format
+                )
+                _exportRekapState.value = UiState.Success("Rekap disimpan: ${exportedFile.name}")
+            } catch (e: Exception) {
+                _exportRekapState.value = UiState.Error(
+                    "Gagal menyimpan file lokal: ${e.localizedMessage ?: "Kesalahan penyimpanan"}"
+                )
+            }
+        }
+    }
+
     fun resetSubmitState() {
         _submitState.value = UiState.Idle
     }
@@ -275,6 +311,10 @@ class PenugasanViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun resetDeleteState() {
         _deleteState.value = UiState.Idle
+    }
+
+    fun resetExportRekapState() {
+        _exportRekapState.value = UiState.Idle
     }
 
     companion object {

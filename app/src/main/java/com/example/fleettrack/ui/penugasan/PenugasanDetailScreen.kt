@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.EventAvailable
@@ -47,6 +48,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -78,6 +83,7 @@ fun PenugasanDetailScreen(
     onNavigateBack: () -> Unit,
     onNavigateToEdit: (Int) -> Unit,
     onNavigateToBiaya: (Int) -> Unit,
+    onNavigateToArsip: () -> Unit,
     onDeleteSuccess: () -> Unit,
     viewModel: PenugasanViewModel = viewModel()
 ) {
@@ -85,11 +91,15 @@ fun PenugasanDetailScreen(
     val detailState by viewModel.penugasanDetailState.collectAsStateWithLifecycle()
     val statusUpdateState by viewModel.statusUpdateState.collectAsStateWithLifecycle()
     val deleteState by viewModel.deleteState.collectAsStateWithLifecycle()
+    val exportRekapState by viewModel.exportRekapState.collectAsStateWithLifecycle()
 
     val isDispatcher = session.role == "dispatcher"
     val isDeleting = deleteState is UiState.Loading
     val isUpdatingStatus = statusUpdateState is UiState.Loading
+    val isExporting = exportRekapState is UiState.Loading
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showExportFormatDialog by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, penugasanId) {
@@ -109,7 +119,70 @@ fun PenugasanDetailScreen(
         }
     }
 
+    LaunchedEffect(exportRekapState) {
+        when (val exp = exportRekapState) {
+            is UiState.Success -> {
+                val res = snackbarHostState.showSnackbar(
+                    message = exp.data,
+                    actionLabel = "Buka Arsip",
+                    duration = SnackbarDuration.Long
+                )
+                viewModel.resetExportRekapState()
+                if (res == SnackbarResult.ActionPerformed) {
+                    onNavigateToArsip()
+                }
+            }
+
+            is UiState.Error -> {
+                snackbarHostState.showSnackbar(
+                    message = exp.message,
+                    duration = SnackbarDuration.Short
+                )
+                viewModel.resetExportRekapState()
+            }
+
+            else -> Unit
+        }
+    }
+
     val currentPenugasan = (detailState as? UiState.Success)?.data
+
+    if (showExportFormatDialog && currentPenugasan != null) {
+        AlertDialog(
+            onDismissRequest = { if (!isExporting) showExportFormatDialog = false },
+            title = { Text("Pilih Format Rekap Lokal") },
+            text = {
+                Text(
+                    "Simpan rekap manifes perjalanan beserta daftar biaya operasional ke perangkat (filesDir/rekap/) dalam format:"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showExportFormatDialog = false
+                        viewModel.exportRekapToLocal(currentPenugasan, "txt")
+                    }
+                ) {
+                    Text("Format .TXT")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            showExportFormatDialog = false
+                            viewModel.exportRekapToLocal(currentPenugasan, "csv")
+                        }
+                    ) {
+                        Text("Format .CSV")
+                    }
+                    TextButton(onClick = { showExportFormatDialog = false }) {
+                        Text("Batal")
+                    }
+                }
+            }
+        )
+    }
 
     if (showDeleteDialog && currentPenugasan != null) {
         AlertDialog(
@@ -141,6 +214,7 @@ fun PenugasanDetailScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Detail Penugasan") },
@@ -229,6 +303,7 @@ fun PenugasanDetailScreen(
                     isDispatcher = isDispatcher,
                     isDeleting = isDeleting,
                     isUpdatingStatus = isUpdatingStatus,
+                    isExporting = isExporting,
                     actionError = actionError,
                     statusSuccess = statusSuccess,
                     onEditClick = { onNavigateToEdit(penugasan.id) },
@@ -237,6 +312,7 @@ fun PenugasanDetailScreen(
                         showDeleteDialog = true
                     },
                     onViewBiayaClick = { onNavigateToBiaya(penugasan.id) },
+                    onExportRekapClick = { showExportFormatDialog = true },
                     onDriverUpdateStatus = { nextStatus ->
                         viewModel.resetStatusUpdateState()
                         viewModel.updateStatusTugasByDriver(penugasan.id, nextStatus)
@@ -256,11 +332,13 @@ private fun PenugasanDetailContent(
     isDispatcher: Boolean,
     isDeleting: Boolean,
     isUpdatingStatus: Boolean,
+    isExporting: Boolean,
     actionError: String?,
     statusSuccess: Boolean,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onViewBiayaClick: () -> Unit,
+    onExportRekapClick: () -> Unit,
     onDriverUpdateStatus: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -460,7 +538,7 @@ private fun PenugasanDetailContent(
         // Tombol Shortcut Biaya Operasional (Tahap 5: biaya_list/{penugasanId})
         FilledTonalButton(
             onClick = onViewBiayaClick,
-            enabled = !isDeleting && !isUpdatingStatus,
+            enabled = !isDeleting && !isUpdatingStatus && !isExporting,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp)
@@ -468,6 +546,28 @@ private fun PenugasanDetailContent(
             Icon(Icons.AutoMirrored.Rounded.ReceiptLong, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.size(8.dp))
             Text("Lihat Biaya Operasional", style = MaterialTheme.typography.titleSmall)
+        }
+
+        // Tombol Simpan Rekap ke Perangkat (Fitur 8: REQ-FIL-2 & REQ-FIL-4 — Dispatcher & Driver)
+        OutlinedButton(
+            onClick = onExportRekapClick,
+            enabled = !isDeleting && !isUpdatingStatus && !isExporting,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+        ) {
+            if (isExporting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text("Menyimpan Rekap...")
+            } else {
+                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.size(8.dp))
+                Text("Simpan Rekap ke Perangkat (.txt / .csv)", style = MaterialTheme.typography.titleSmall)
+            }
         }
 
         // Aksi Role-Based UI
