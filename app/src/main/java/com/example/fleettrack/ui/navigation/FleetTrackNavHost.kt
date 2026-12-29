@@ -1,30 +1,14 @@
 package com.example.fleettrack.ui.navigation
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -38,10 +22,14 @@ import com.example.fleettrack.data.remote.RetrofitClient
 import com.example.fleettrack.ui.armada.ArmadaDetailScreen
 import com.example.fleettrack.ui.armada.ArmadaFormScreen
 import com.example.fleettrack.ui.armada.ArmadaListScreen
+import com.example.fleettrack.ui.arsip.ArsipFileLokalScreen
 import com.example.fleettrack.ui.auth.LoginScreen
 import com.example.fleettrack.ui.auth.ProfileScreen
 import com.example.fleettrack.ui.auth.RegisterScreen
 import com.example.fleettrack.ui.auth.SplashScreen
+import com.example.fleettrack.ui.biaya.BiayaDetailScreen
+import com.example.fleettrack.ui.biaya.BiayaFormScreen
+import com.example.fleettrack.ui.biaya.BiayaListScreen
 import com.example.fleettrack.ui.dashboard.DashboardScreen
 import com.example.fleettrack.ui.pengiriman.PengirimanDetailScreen
 import com.example.fleettrack.ui.pengiriman.PengirimanFormScreen
@@ -82,7 +70,7 @@ object FleetTrackRoutes {
     const val PENUGASAN_DETAIL = "penugasan_detail/{id}"
 
     const val BIAYA_LIST = "biaya_list?penugasanId={penugasanId}"
-    const val BIAYA_FORM = "biaya_form?id={id}"
+    const val BIAYA_FORM = "biaya_form?id={id}&penugasanId={penugasanId}"
     const val BIAYA_DETAIL = "biaya_detail/{id}"
 
     const val SERVIS_LIST = "servis_list"
@@ -104,7 +92,13 @@ object FleetTrackRoutes {
     fun biayaList(penugasanId: Int? = null): String =
         if (penugasanId != null) "biaya_list?penugasanId=$penugasanId" else "biaya_list"
 
-    fun biayaForm(id: Int? = null): String = if (id != null) "biaya_form?id=$id" else "biaya_form"
+    fun biayaForm(id: Int? = null, penugasanId: Int? = null): String {
+        val params = buildList {
+            if (id != null) add("id=$id")
+            if (penugasanId != null) add("penugasanId=$penugasanId")
+        }
+        return if (params.isEmpty()) "biaya_form" else "biaya_form?${params.joinToString("&")}"
+    }
     fun biayaDetail(id: Int): String = "biaya_detail/$id"
 
     fun servisForm(id: Int? = null): String = if (id != null) "servis_form?id=$id" else "servis_form"
@@ -371,11 +365,14 @@ fun FleetTrackNavHost(
                         onNavigateToBiaya = { penugasanId ->
                             navController.navigate(FleetTrackRoutes.biayaList(penugasanId))
                         },
+                        onNavigateToArsip = {
+                            navController.navigate(FleetTrackRoutes.ARSIP_FILE_LOKAL)
+                        },
                         onDeleteSuccess = { navController.popBackStack() }
                     )
                 }
 
-                // --- Biaya Operasional ---
+                // --- Biaya Operasional (Fitur 6: REQ-BYA-1..6) ---
                 composable(
                     route = FleetTrackRoutes.BIAYA_LIST,
                     arguments = listOf(
@@ -386,16 +383,16 @@ fun FleetTrackNavHost(
                         }
                     )
                 ) { backStackEntry ->
-                    val penugasanId = backStackEntry.arguments?.getString("penugasanId")
-                    PlaceholderScreen(
-                        title = "Biaya Operasional (BBM & Tol)",
-                        routeName = "biaya_list/{penugasanId?} (penugasanId=$penugasanId)",
-                        description = "Daftar pengeluaran BBM, tol, parkir/retribusi, selisih uang jalan, dan status verifikasi.",
-                        actions = listOf(
-                            "Catat Biaya" to { navController.navigate(FleetTrackRoutes.biayaForm()) },
-                            "Detail #1" to { navController.navigate(FleetTrackRoutes.biayaDetail(1)) },
-                            "Kembali" to { navController.popBackStack() }
-                        )
+                    val penugasanId = backStackEntry.arguments?.getString("penugasanId")?.toIntOrNull()
+                    BiayaListScreen(
+                        penugasanId = penugasanId,
+                        onNavigateToDetail = { id ->
+                            navController.navigate(FleetTrackRoutes.biayaDetail(id))
+                        },
+                        onNavigateToCreate = { filterPenugasanId ->
+                            navController.navigate(FleetTrackRoutes.biayaForm(penugasanId = filterPenugasanId))
+                        },
+                        onNavigateBack = { navController.popBackStack() }
                     )
                 }
 
@@ -406,15 +403,21 @@ fun FleetTrackNavHost(
                             type = NavType.StringType
                             nullable = true
                             defaultValue = null
+                        },
+                        navArgument("penugasanId") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
                         }
                     )
                 ) { backStackEntry ->
-                    val id = backStackEntry.arguments?.getString("id")
-                    PlaceholderScreen(
-                        title = if (id == null) "Tambah Log Biaya" else "Ubah Log Biaya #$id",
-                        routeName = "biaya_form/{id?} (id=$id)",
-                        description = "Form kategori biaya, nominal, lokasi, keterangan, dan unggah foto struk (multipart + salinan lokal).",
-                        actions = listOf("Kembali" to { navController.popBackStack() })
+                    val id = backStackEntry.arguments?.getString("id")?.toIntOrNull()
+                    val penugasanId = backStackEntry.arguments?.getString("penugasanId")?.toIntOrNull()
+                    BiayaFormScreen(
+                        biayaId = id,
+                        initialPenugasanId = penugasanId,
+                        onNavigateBack = { navController.popBackStack() },
+                        onSubmitSuccess = { navController.popBackStack() }
                     )
                 }
 
@@ -423,14 +426,13 @@ fun FleetTrackNavHost(
                     arguments = listOf(navArgument("id") { type = NavType.IntType })
                 ) { backStackEntry ->
                     val id = backStackEntry.arguments?.getInt("id") ?: 0
-                    PlaceholderScreen(
-                        title = "Detail Biaya #$id",
-                        routeName = "biaya_detail/$id",
-                        description = "Rincian transaksi, pratinjau foto struk, dan tombol verifikasi (Dispatcher).",
-                        actions = listOf(
-                            "Edit Biaya" to { navController.navigate(FleetTrackRoutes.biayaForm(id)) },
-                            "Kembali" to { navController.popBackStack() }
-                        )
+                    BiayaDetailScreen(
+                        biayaId = id,
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToEdit = { editId ->
+                            navController.navigate(FleetTrackRoutes.biayaForm(id = editId))
+                        },
+                        onDeleteSuccess = { navController.popBackStack() }
                     )
                 }
 
@@ -465,13 +467,10 @@ fun FleetTrackNavHost(
                     )
                 }
 
-                // --- Arsip File Lokal ---
+                // --- Arsip File Lokal (Fitur 8: REQ-FIL-1..4) ---
                 composable(FleetTrackRoutes.ARSIP_FILE_LOKAL) {
-                    PlaceholderScreen(
-                        title = "Arsip File Lokal",
-                        routeName = FleetTrackRoutes.ARSIP_FILE_LOKAL,
-                        description = "Daftar dan pembaca file rekap manifes/biaya (.txt/.csv) serta Galeri Struk Lokal (filesDir/struk/).",
-                        actions = listOf("Kembali" to { navController.popBackStack() })
+                    ArsipFileLokalScreen(
+                        onNavigateBack = { navController.popBackStack() }
                     )
                 }
 
@@ -488,65 +487,6 @@ fun FleetTrackNavHost(
                             navController.navigate(FleetTrackRoutes.ARSIP_FILE_LOKAL)
                         }
                     )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-private fun PlaceholderScreen(
-    title: String,
-    routeName: String,
-    description: String,
-    actions: List<Pair<String, () -> Unit>>
-) {
-    Scaffold(
-        topBar = {
-            TopAppBar(title = { Text(text = title) })
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Rute SRS: $routeName",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                actions.forEachIndexed { index, (label, onClick) ->
-                    if (index == 0) {
-                        Button(onClick = onClick) {
-                            Text(text = label)
-                        }
-                    } else {
-                        OutlinedButton(onClick = onClick) {
-                            Text(text = label)
-                        }
-                    }
                 }
             }
         }
